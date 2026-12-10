@@ -80,13 +80,7 @@ export default function WritePage() {
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? [])
     e.target.value = ''
-    const remaining = 3 - totalSlots
-    if (remaining <= 0) {
-      showToast('Maximum 3 images per entry')
-      return
-    }
-    const accepted = files.slice(0, remaining)
-    const newPending = accepted.map((file) => {
+    const newPending = files.map((file) => {
       const blobUrl = URL.createObjectURL(file)
       blobUrlsRef.current.push(blobUrl)
       return { file, blobUrl }
@@ -156,7 +150,7 @@ export default function WritePage() {
       queryClient.invalidateQueries({ queryKey: ['entries'] })
       if (entryId) queryClient.invalidateQueries({ queryKey: ['entry', entryId] })
       showToast('Entry saved')
-      navigate('/')
+      navigate('/log')
     } catch {
       showToast('Failed to save. Try again.')
     } finally {
@@ -171,7 +165,7 @@ export default function WritePage() {
   return (
     <div className="page">
       <div className="write-header">
-        <button className="icon-btn" onClick={() => navigate('/')} aria-label="Back">
+        <button className="icon-btn" onClick={() => navigate('/log')} aria-label="Back">
           ←
         </button>
         <span className="write-date">{displayDate}</span>
@@ -242,15 +236,13 @@ export default function WritePage() {
       </div>
 
       <div className="image-zone">
-        {totalSlots < 3 && (
-          <button
-            className="img-upload-btn"
-            onClick={() => fileInputRef.current?.click()}
-            type="button"
-          >
-            + Add photos
-          </button>
-        )}
+        <button
+          className="img-upload-btn"
+          onClick={() => fileInputRef.current?.click()}
+          type="button"
+        >
+          + Add photos{totalSlots > 0 ? ` (${totalSlots})` : ''}
+        </button>
         <input
           ref={fileInputRef}
           type="file"

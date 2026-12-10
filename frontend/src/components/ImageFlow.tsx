@@ -131,6 +131,16 @@ export default function ImageFlow({ images, dayText, apiBase, entryId, onImagesC
           </span>
         )
       })}
+
+      {images.length > SLOTS.length && (
+        <div className="flow-extra" style={{ clear: 'both' }}>
+          {images.slice(SLOTS.length).map((img) => (
+            <a key={img.id} href={imgUrl(img.url)} target="_blank" rel="noreferrer">
+              <img src={imgUrl(img.url)} alt="" />
+            </a>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

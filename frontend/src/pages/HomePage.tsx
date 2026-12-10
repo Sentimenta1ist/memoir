@@ -73,6 +73,9 @@ export default function HomePage() {
   return (
     <div className="page">
       <div className="header">
+        <button className="icon-btn" onClick={() => navigate('/')} aria-label="Back to today">
+          ←
+        </button>
         <span className="logo">MEMOIR</span>
         <button className="icon-btn" onClick={() => setInfoOpen(true)} aria-label="Info">
           •••

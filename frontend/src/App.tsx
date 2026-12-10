@@ -8,6 +8,9 @@ import LoginPage from './pages/LoginPage'
 import HomePage from './pages/HomePage'
 import WritePage from './pages/WritePage'
 import ReadPage from './pages/ReadPage'
+import TodayPage from './pages/TodayPage'
+import EmotionsPage from './pages/EmotionsPage'
+import EmotionFormPage from './pages/EmotionFormPage'
 
 const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -15,7 +18,39 @@ const router = createBrowserRouter([
     path: '/',
     element: (
       <ProtectedRoute>
+        <TodayPage />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: '/log',
+    element: (
+      <ProtectedRoute>
         <HomePage />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: '/emotions',
+    element: (
+      <ProtectedRoute>
+        <EmotionsPage />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: '/emotions/new',
+    element: (
+      <ProtectedRoute>
+        <EmotionFormPage />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: '/emotions/:id',
+    element: (
+      <ProtectedRoute>
+        <EmotionFormPage />
       </ProtectedRoute>
     ),
   },

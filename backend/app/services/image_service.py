@@ -29,7 +29,7 @@ def _valid_magic(data: bytes) -> bool:
     )
 
 
-def _compress(data: bytes) -> bytes:
+def _compress(data: bytes, max_long_side: int = MAX_LONG_SIDE) -> bytes:
     """Re-encode as WebP. Anything Pillow can't decode is rejected, never stored as-is."""
     try:
         img = Image.open(BytesIO(data))
@@ -43,11 +43,11 @@ def _compress(data: bytes) -> bytes:
             img = img.convert("RGB")
 
         w, h = img.size
-        if max(w, h) > MAX_LONG_SIDE:
+        if max(w, h) > max_long_side:
             if w >= h:
-                img = img.resize((MAX_LONG_SIDE, int(h * MAX_LONG_SIDE / w)), Image.LANCZOS)
+                img = img.resize((max_long_side, int(h * max_long_side / w)), Image.LANCZOS)
             else:
-                img = img.resize((int(w * MAX_LONG_SIDE / h), MAX_LONG_SIDE), Image.LANCZOS)
+                img = img.resize((int(w * max_long_side / h), max_long_side), Image.LANCZOS)
 
         buf = BytesIO()
         img.save(buf, format="WebP", quality=WEBP_QUALITY, method=4)
@@ -65,7 +65,8 @@ async def _read_limited(file: UploadFile) -> bytes:
     return data
 
 
-async def save_image(db: AsyncSession, entry_id: str, file: UploadFile) -> ImageModel:
+async def store_upload(file: UploadFile, max_long_side: int = MAX_LONG_SIDE) -> str:
+    """Validate, re-encode to WebP and write to disk. Returns the stored filename."""
     if not file.content_type or not file.content_type.startswith("image/"):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Only image files allowed")
 
@@ -74,10 +75,22 @@ async def save_image(db: AsyncSession, entry_id: str, file: UploadFile) -> Image
     if not _valid_magic(data):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid image format")
 
-    data = _compress(data)
+    data = _compress(data, max_long_side)
     filename = f"{uuid.uuid4()}.webp"
     dest = Path(settings.UPLOAD_DIR) / filename
     dest.write_bytes(data)
+    return filename
+
+
+def remove_file(filename: str) -> None:
+    try:
+        (Path(settings.UPLOAD_DIR) / filename).unlink()
+    except FileNotFoundError:
+        pass
+
+
+async def save_image(db: AsyncSession, entry_id: str, file: UploadFile) -> ImageModel:
+    filename = await store_upload(file)
 
     count_result = await db.execute(
         select(func.count()).select_from(ImageModel).where(ImageModel.entry_id == entry_id)

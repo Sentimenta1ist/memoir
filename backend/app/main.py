@@ -18,6 +18,7 @@ from app.routes.health import router as health_router
 from app.routes.auth import router as auth_router
 from app.routes.entries import router as entries_router
 from app.routes.images import router as images_router
+from app.routes.planner import router as planner_router
 
 logger = logging.getLogger(__name__)
 
@@ -73,3 +74,4 @@ app.include_router(health_router)
 app.include_router(auth_router)
 app.include_router(entries_router)
 app.include_router(images_router)
+app.include_router(planner_router)

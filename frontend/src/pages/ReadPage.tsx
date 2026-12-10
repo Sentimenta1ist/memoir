@@ -6,7 +6,7 @@ import { useToastStore } from '../store/toastStore'
 import { useAutoResizeTextarea } from '../hooks/useAutoResizeTextarea'
 import ImageFlow from '../components/ImageFlow'
 import DatePickerSheet from '../components/DatePickerSheet'
-import type { EntryListResponse, EntryResponse } from '../types'
+import type { EntryListResponse, EntryResponse, Thought } from '../types'
 
 const API_BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
 
@@ -79,6 +79,12 @@ export default function ReadPage() {
       client.get<EntryListResponse>('/entries?page=1&limit=500').then((r) => r.data),
     staleTime: 1000 * 60,
   })
+  const { data: thoughts } = useQuery<Thought[]>({
+    queryKey: ['thoughts', entry?.date],
+    queryFn: () => client.get<Thought[]>(`/thoughts?date=${entry!.date}`).then((r) => r.data),
+    enabled: !!entry,
+  })
+
   const occupiedDates = useMemo(
     () => new Set((entriesData?.items ?? []).map((e) => e.date)),
     [entriesData]
@@ -166,7 +172,7 @@ export default function ReadPage() {
       await client.delete(`/entries/${id}`)
       queryClient.invalidateQueries({ queryKey: ['entries'] })
       queryClient.removeQueries({ queryKey: ['entry', id] })
-      navigate('/')
+      navigate('/log')
     } catch {
       showToast('Failed to delete. Try again.')
     }
@@ -226,7 +232,7 @@ export default function ReadPage() {
   return (
     <div className="read-page">
       <div className="read-header">
-        <button className="icon-btn" onClick={() => navigate('/')} aria-label="Back">
+        <button className="icon-btn" onClick={() => navigate('/log')} aria-label="Back">
           ←
         </button>
         <span className="read-date">{formatDate(entry.date)}</span>
@@ -259,6 +265,22 @@ export default function ReadPage() {
               />
             </>
           )}
+
+        {thoughts && thoughts.length > 0 && (
+          <div className="read-section">
+            <div className="read-section-label">Мысли</div>
+            <ul className="day-thoughts">
+              {thoughts.map((t) => (
+                <li key={t.id}>
+                  <span className="day-thought-time">
+                    {new Date(t.created_at + 'Z').toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}
+                  </span>
+                  {t.text}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {renderBlock(
           'mind',

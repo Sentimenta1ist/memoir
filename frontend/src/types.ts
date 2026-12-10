@@ -23,3 +23,58 @@ export interface EntryListResponse {
   total: number
   streak: number
 }
+
+export interface Task {
+  id: string
+  date: string
+  text: string
+  done: boolean
+  moved_count: number
+  position: number
+}
+
+export interface Habit {
+  id: string
+  name: string
+  position: number
+  done: boolean
+}
+
+export interface Thought {
+  id: string
+  date: string
+  text: string
+  created_at: string
+}
+
+export interface DayResponse {
+  date: string
+  tasks: Task[]
+  habits: Habit[]
+  thoughts: Thought[]
+  tomorrow_count: number
+  emotion_bases: string[]
+}
+
+export type BaseEmotion = 'joy' | 'surprise' | 'anger' | 'disgust' | 'sadness' | 'fear'
+
+export interface EmotionEntry {
+  id: string
+  date: string
+  happened: string | null
+  thought: string | null
+  feelings: string[]
+  base: BaseEmotion | null
+  important: string | null
+  intrusive: boolean
+  source: 'app' | 'notebook'
+  created_at: string
+}
+
+export interface EmotionPage {
+  id: string
+  date: string
+  url: string
+  processed: boolean
+  created_at: string
+}

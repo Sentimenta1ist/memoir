@@ -1,54 +1,57 @@
-import { useCallback, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useRef, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import client from '../api/client'
 import { useToastStore } from '../store/toastStore'
-import { useDictation } from '../hooks/useDictation'
-import { capitalize, dayMonthRu, localDay, shiftDay, weekdayRu } from '../utils/day'
+import ThoughtBar from '../components/ThoughtBar'
+import { dayMonthEn, localDay, relativeDay, shiftDay, weekdayEn } from '../utils/day'
 import { familyOf } from '../utils/emotions'
 import type { DayResponse, EntryListResponse, Habit, Task } from '../types'
 
-function MicIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-      <rect x="9" y="3" width="6" height="11" rx="3" />
-      <path d="M5 11a7 7 0 0 0 14 0M12 18v3" strokeLinecap="round" />
-    </svg>
-  )
+const dayKey = (day: string) => ['day', day]
+const fetchDay = (day: string) => client.get<DayResponse>(`/day?date=${day}`).then((r) => r.data)
+
+function useFail() {
+  const { showToast } = useToastStore()
+  return () => showToast('Something went wrong — check the connection')
 }
 
 function HabitsRow({ day, habits }: { day: string; habits: Habit[] }) {
   const qc = useQueryClient()
+  const fail = useFail()
   const [editing, setEditing] = useState(false)
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState('')
-  const refresh = () => qc.invalidateQueries({ queryKey: ['day', day] })
+  const refresh = () => qc.invalidateQueries({ queryKey: ['day'] })
 
   const toggle = useMutation({
     mutationFn: (h: Habit) => client.put(`/habits/${h.id}/check`, { date: day, done: !h.done }),
     onMutate: (h) => {
-      qc.setQueryData<DayResponse>(['day', day], (d) =>
+      qc.setQueryData<DayResponse>(dayKey(day), (d) =>
         d && { ...d, habits: d.habits.map((x) => (x.id === h.id ? { ...x, done: !x.done } : x)) }
       )
     },
+    onError: fail,
     onSettled: refresh,
   })
-  const remove = useMutation({ mutationFn: (h: Habit) => client.delete(`/habits/${h.id}`), onSettled: refresh })
+  const remove = useMutation({ mutationFn: (h: Habit) => client.delete(`/habits/${h.id}`), onError: fail, onSettled: refresh })
   const add = useMutation({
     mutationFn: (n: string) => client.post('/habits', { name: n }),
     onSuccess: () => {
       setName('')
       setAdding(false)
     },
+    onError: fail,
     onSettled: refresh,
   })
+  const submit = () => name.trim() && add.mutate(name.trim())
 
   return (
     <section className="t-section">
       <div className="t-row-head">
-        <span className="t-label">Каждый день</span>
+        <span className="t-label">Every day</span>
         <button className="t-link" onClick={() => { setEditing((v) => !v); setAdding(false) }}>
-          {editing ? 'готово' : 'изменить'}
+          {editing ? 'done' : 'edit'}
         </button>
       </div>
       <div className="t-habits">
@@ -56,7 +59,7 @@ function HabitsRow({ day, habits }: { day: string; habits: Habit[] }) {
           <button
             key={h.id}
             className={`t-habit${h.done && !editing ? ' on' : ''}`}
-            onClick={() => (editing ? confirm(`Убрать «${h.name}»?`) && remove.mutate(h) : toggle.mutate(h))}
+            onClick={() => (editing ? confirm(`Remove “${h.name}”?`) && remove.mutate(h) : toggle.mutate(h))}
           >
             {h.name}
             {editing && <span className="t-habit-x" aria-hidden="true">×</span>}
@@ -67,22 +70,28 @@ function HabitsRow({ day, habits }: { day: string; habits: Habit[] }) {
             className="t-habit-form"
             onSubmit={(e) => {
               e.preventDefault()
-              if (name.trim()) add.mutate(name.trim())
+              submit()
             }}
           >
             <input
               autoFocus
               className="t-habit-input"
               value={name}
-              placeholder="например, зарядка"
-              aria-label="Новое ежедневное"
+              placeholder="e.g. meditation"
+              aria-label="New daily habit"
+              enterKeyHint="done"
               onChange={(e) => setName(e.target.value)}
-              onBlur={() => !name.trim() && setAdding(false)}
             />
+            <button type="submit" className="t-habit add-ok" disabled={!name.trim() || add.isPending}>
+              Add
+            </button>
+            <button type="button" className="t-habit-cancel" onClick={() => { setAdding(false); setName('') }} aria-label="Cancel">
+              ×
+            </button>
           </form>
         ) : (
-          <button className="t-habit add" onClick={() => setAdding(true)} aria-label="Добавить ежедневное">
-            +{habits.length === 0 ? ' медитация, зарядка…' : ''}
+          <button className="t-habit add" onClick={() => { setAdding(true); setEditing(false) }}>
+            + {habits.length === 0 ? 'meditation, workout…' : 'habit'}
           </button>
         )}
       </div>
@@ -92,21 +101,21 @@ function HabitsRow({ day, habits }: { day: string; habits: Habit[] }) {
 
 function TaskRow({ task, day, onMove }: { task: Task; day: string; onMove: (t: Task) => void }) {
   const qc = useQueryClient()
+  const fail = useFail()
   const [editing, setEditing] = useState(false)
   const [text, setText] = useState(task.text)
-  const refresh = () => {
-    qc.invalidateQueries({ queryKey: ['day', day] })
-  }
+  const refresh = () => qc.invalidateQueries({ queryKey: ['day'] })
   const patch = useMutation({
     mutationFn: (body: Partial<Task>) => client.patch(`/tasks/${task.id}`, body),
     onMutate: (body) => {
-      qc.setQueryData<DayResponse>(['day', day], (d) =>
+      qc.setQueryData<DayResponse>(dayKey(day), (d) =>
         d && { ...d, tasks: d.tasks.map((x) => (x.id === task.id ? { ...x, ...body } : x)) }
       )
     },
+    onError: fail,
     onSettled: refresh,
   })
-  const remove = useMutation({ mutationFn: () => client.delete(`/tasks/${task.id}`), onSettled: refresh })
+  const remove = useMutation({ mutationFn: () => client.delete(`/tasks/${task.id}`), onError: fail, onSettled: refresh })
 
   const commit = () => {
     setEditing(false)
@@ -120,7 +129,7 @@ function TaskRow({ task, day, onMove }: { task: Task; day: string; onMove: (t: T
       <button
         className={`t-check${task.done ? ' on' : ''}`}
         onClick={() => patch.mutate({ done: !task.done })}
-        aria-label={task.done ? 'Снять отметку' : 'Отметить'}
+        aria-label={task.done ? 'Mark as not done' : 'Mark as done'}
       >
         {task.done ? '✓' : ''}
       </button>
@@ -129,7 +138,8 @@ function TaskRow({ task, day, onMove }: { task: Task; day: string; onMove: (t: T
           autoFocus
           className="t-task-input"
           value={text}
-          aria-label="Текст дела"
+          aria-label="Task text"
+          enterKeyHint="done"
           onChange={(e) => setText(e.target.value)}
           onBlur={commit}
           onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
@@ -141,7 +151,7 @@ function TaskRow({ task, day, onMove }: { task: Task; day: string; onMove: (t: T
         </button>
       )}
       {!task.done && (
-        <button className="t-move" onClick={() => onMove(task)} aria-label="Перенести на следующий день">
+        <button className="t-move" onClick={() => onMove(task)} aria-label="Move to the next day">
           →
         </button>
       )}
@@ -149,206 +159,146 @@ function TaskRow({ task, day, onMove }: { task: Task; day: string; onMove: (t: T
   )
 }
 
-function Planner({ today }: { today: string }) {
+function Planner({ day, data, today }: { day: string; data: DayResponse | undefined; today: string }) {
   const qc = useQueryClient()
-  const [day, setDay] = useState(today)
+  const fail = useFail()
   const [text, setText] = useState('')
-  const isToday = day === today
+  const inputRef = useRef<HTMLInputElement>(null)
   const next = shiftDay(day, 1)
-
-  const { data } = useQuery<DayResponse>({
-    queryKey: ['day', day],
-    queryFn: () => client.get<DayResponse>(`/day?date=${day}`).then((r) => r.data),
-  })
-  const refresh = () => {
-    qc.invalidateQueries({ queryKey: ['day', day] })
-    qc.invalidateQueries({ queryKey: ['day', next] })
-  }
+  const refresh = () => qc.invalidateQueries({ queryKey: ['day'] })
 
   const add = useMutation({
-    mutationFn: (t: string) => client.post('/tasks', { date: day, text: t }),
-    onSuccess: () => setText(''),
+    mutationFn: (t: string) => client.post<Task>('/tasks', { date: day, text: t }).then((r) => r.data),
+    onSuccess: (task) => {
+      setText('')
+      qc.setQueryData<DayResponse>(dayKey(day), (d) => d && { ...d, tasks: [...d.tasks, task] })
+      inputRef.current?.focus()
+    },
+    onError: fail,
     onSettled: refresh,
   })
   const move = useMutation({
     mutationFn: (t: Task) => client.patch(`/tasks/${t.id}`, { date: next }),
     onMutate: (t) => {
-      qc.setQueryData<DayResponse>(['day', day], (d) => d && { ...d, tasks: d.tasks.filter((x) => x.id !== t.id) })
+      qc.setQueryData<DayResponse>(dayKey(day), (d) => d && { ...d, tasks: d.tasks.filter((x) => x.id !== t.id) })
     },
+    onError: fail,
     onSettled: refresh,
   })
   const carry = useMutation({
     mutationFn: () => client.post('/tasks/carry-over', { from_date: day, to_date: next }),
+    onError: fail,
     onSettled: refresh,
   })
 
   const tasks = data?.tasks ?? []
   const left = tasks.filter((t) => !t.done).length
+  const submit = () => text.trim() && !add.isPending && add.mutate(text.trim())
 
   return (
-    <>
-      {isToday && <HabitsRow day={day} habits={data?.habits ?? []} />}
-
-      <section className="t-section">
-        <div className="t-row-head">
-          <div className="t-seg" role="tablist">
-            <button role="tab" aria-selected={isToday} className={isToday ? 'on' : ''} onClick={() => setDay(today)}>
-              Сегодня
-            </button>
-            <button
-              role="tab"
-              aria-selected={!isToday}
-              className={!isToday ? 'on' : ''}
-              onClick={() => setDay(shiftDay(today, 1))}
-            >
-              Завтра{isToday && data && data.tomorrow_count > 0 ? ` · ${data.tomorrow_count}` : ''}
-            </button>
-          </div>
-          <span className="t-label">{tasks.length ? `осталось ${left}` : ''}</span>
-        </div>
-
-        <div className="t-tasks-wrap">
-          <div className="t-tasks">
-            {tasks.length === 0 && <p className="t-empty">{isToday ? 'Дел на сегодня нет' : 'На завтра пусто'}</p>}
-            {tasks.map((t) => (
-              <TaskRow key={t.id} task={t} day={day} onMove={(x) => move.mutate(x)} />
-            ))}
-          </div>
-          {tasks.length > 5 && <div className="t-fade" aria-hidden="true" />}
-        </div>
-
-        <div className="t-add-row">
-          <form
-            className="t-add"
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (text.trim()) add.mutate(text.trim())
-            }}
-          >
-            <input
-              className="t-add-input"
-              value={text}
-              placeholder={isToday ? '+ дело' : '+ дело на завтра'}
-              aria-label="Новое дело"
-              enterKeyHint="done"
-              onChange={(e) => setText(e.target.value)}
-            />
-          </form>
-          {isToday && left > 0 && (
-            <button className="t-carry" onClick={() => carry.mutate()} disabled={carry.isPending}>
-              невыполненное → завтра
-            </button>
-          )}
-        </div>
-      </section>
-    </>
-  )
-}
-
-function ThoughtBar({ today }: { today: string }) {
-  const qc = useQueryClient()
-  const { showToast } = useToastStore()
-  const [text, setText] = useState('')
-  const inputRef = useRef<HTMLTextAreaElement>(null)
-
-  const save = useMutation({
-    mutationFn: (t: string) => client.post('/thoughts', { date: today, text: t }),
-    onSuccess: () => {
-      setText('')
-      showToast('Мысль в логе дня')
-      qc.invalidateQueries({ queryKey: ['day', today] })
-      qc.invalidateQueries({ queryKey: ['thoughts', today] })
-    },
-    onError: () => showToast('Не сохранилось, попробуй ещё раз'),
-  })
-
-  const onText = useCallback((t: string) => setText((prev) => (prev ? prev + ' ' : '') + t), [])
-  const onUnavailable = useCallback(() => {
-    showToast('Голос здесь недоступен — нажми микрофон на клавиатуре')
-    inputRef.current?.focus()
-  }, [showToast])
-  const dictation = useDictation(onText, onUnavailable)
-
-  const value = dictation.interim ? `${text}${text ? ' ' : ''}${dictation.interim}` : text
-
-  return (
-    <div className="t-thought-bar">
-      <form
-        className="t-thought"
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (text.trim()) save.mutate(text.trim())
-        }}
-      >
-        <textarea
-          ref={inputRef}
-          rows={1}
-          className="t-thought-input"
-          value={value}
-          placeholder={dictation.listening ? 'Слушаю…' : 'Мысль — уйдёт в лог дня'}
-          aria-label="Мысль"
-          onChange={(e) => setText(e.target.value)}
-        />
-        {text.trim() && !dictation.listening ? (
-          <button type="submit" className="t-mic" aria-label="Сохранить мысль" disabled={save.isPending}>
-            ↑
-          </button>
-        ) : (
-          <button
-            type="button"
-            className={`t-mic${dictation.listening ? ' rec' : ''}`}
-            aria-label={dictation.listening ? 'Остановить запись' : 'Записать голосом'}
-            onClick={() => (dictation.listening ? dictation.stop() : dictation.start())}
-          >
-            {dictation.listening ? <span className="t-rec-dot" /> : <MicIcon />}
+    <section className="t-section">
+      <div className="t-row-head">
+        <span className="t-label">Plan{tasks.length ? ` · ${left} left` : ''}</span>
+        {day <= today && left > 0 && (
+          <button className="t-carry" onClick={() => carry.mutate()} disabled={carry.isPending}>
+            Unfinished → {day === today ? 'tomorrow' : 'next day'}
           </button>
         )}
+      </div>
+
+      <form
+        className="t-add"
+        onSubmit={(e) => {
+          e.preventDefault()
+          submit()
+        }}
+      >
+        <input
+          ref={inputRef}
+          className="t-add-input"
+          value={text}
+          placeholder="Add a task…"
+          aria-label="New task"
+          enterKeyHint="send"
+          onChange={(e) => setText(e.target.value)}
+        />
+        <button type="submit" className="t-add-btn" disabled={!text.trim() || add.isPending} aria-label="Add task">
+          +
+        </button>
       </form>
-    </div>
+
+      <div className="t-tasks-wrap">
+        <div className="t-tasks">
+          {data && tasks.length === 0 && <p className="t-empty">Nothing planned</p>}
+          {tasks.map((t) => (
+            <TaskRow key={t.id} task={t} day={day} onMove={(x) => move.mutate(x)} />
+          ))}
+        </div>
+        {tasks.length > 5 && <div className="t-fade" aria-hidden="true" />}
+      </div>
+    </section>
   )
 }
 
 export default function TodayPage() {
   const navigate = useNavigate()
   const today = localDay()
+  const [params, setParams] = useSearchParams()
+  const day = params.get('d') ?? today
+  const setDay = (d: string) => setParams(d === today ? {} : { d }, { replace: true })
+  const rel = relativeDay(day, today)
 
-  const { data: day } = useQuery<DayResponse>({
-    queryKey: ['day', today],
-    queryFn: () => client.get<DayResponse>(`/day?date=${today}`).then((r) => r.data),
-  })
+  const { data } = useQuery<DayResponse>({ queryKey: dayKey(day), queryFn: () => fetchDay(day) })
   const { data: entries } = useQuery<EntryListResponse>({
     queryKey: ['entries'],
     queryFn: () => client.get<EntryListResponse>('/entries?page=1&limit=500').then((r) => r.data),
   })
 
-  const bases = day?.emotion_bases ?? []
+  const bases = data?.emotion_bases ?? []
+  const open = data?.open_thoughts ?? 0
 
   return (
     <div className="v2 t-page">
       <header className="t-head">
-        <span className="t-weekday">{capitalize(weekdayRu(today))}</span>
-        <h1 className="t-date">{dayMonthRu(today)}</h1>
+        <button className="t-day-nav" onClick={() => setDay(shiftDay(day, -1))} aria-label="Previous day">
+          ‹
+        </button>
+        <button className="t-head-mid" onClick={() => setDay(today)} aria-label="Back to today">
+          <span className={`t-weekday${rel && rel !== 'Today' ? ' rel' : ''}`}>
+            {rel && rel !== 'Today' ? `${rel} · ${weekdayEn(day)}` : weekdayEn(day)}
+          </span>
+          <span className="t-date">{dayMonthEn(day)}</span>
+        </button>
+        <button className="t-day-nav" onClick={() => setDay(shiftDay(day, 1))} aria-label="Next day">
+          ›
+        </button>
       </header>
 
-      <Planner today={today} />
+      <HabitsRow day={day} habits={data?.habits ?? []} />
+
+      <Planner day={day} data={data} today={today} />
 
       <nav className="t-links">
-        <button className="t-tile" onClick={() => navigate('/log')}>
-          <span>Лог дня</span>
-          <span className="t-tile-meta">{entries ? `${entries.streak} дн.` : ''}</span>
+        <button className="t-tile" onClick={() => navigate('/thoughts')}>
+          <span>Thoughts</span>
+          <span className="t-tile-meta">{open > 0 ? open : ''}</span>
         </button>
-        <button className="t-tile" onClick={() => navigate('/emotions')}>
+        <button className="t-tile" onClick={() => navigate('/log')}>
+          <span>Day log</span>
+          <span className="t-tile-meta">{entries ? `${entries.streak}d` : ''}</span>
+        </button>
+        <button className="t-tile wide" onClick={() => navigate('/emotions')}>
           <span>Эмоции</span>
-          <span className="t-dots" aria-label={`Записей сегодня: ${bases.length}`}>
+          <span className="t-dots" aria-label={`Entries this day: ${bases.length}`}>
             {bases.length === 0 && <span className="t-tile-meta">+</span>}
-            {bases.slice(0, 5).map((b, i) => (
+            {bases.slice(0, 6).map((b, i) => (
               <span key={i} className="t-dot" style={{ background: familyOf(b)?.color ?? '#6e6e74' }} />
             ))}
           </span>
         </button>
       </nav>
 
-      <ThoughtBar today={today} />
+      <ThoughtBar />
     </div>
   )
 }

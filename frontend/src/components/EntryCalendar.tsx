@@ -16,9 +16,11 @@ import {
 interface EntryCalendarProps {
   entryMap: Map<string, string>
   streak: number
+  /** Days that have thoughts but maybe no entry yet */
+  thoughtDates?: Map<string, unknown>
 }
 
-export default function EntryCalendar({ entryMap, streak }: EntryCalendarProps) {
+export default function EntryCalendar({ entryMap, streak, thoughtDates }: EntryCalendarProps) {
   const navigate = useNavigate()
   const [viewDate, setViewDate] = useState(new Date())
 
@@ -84,7 +86,7 @@ export default function EntryCalendar({ entryMap, streak }: EntryCalendarProps) 
               onClick={() => handleDayClick(day, inMonth)}
             >
               <span className="cal-day-num">{format(day, 'd')}</span>
-              {entryId && <span className="cal-dot" />}
+              {entryId ? <span className="cal-dot" /> : thoughtDates?.has(dateStr) && <span className="cal-dot thought" />}
             </div>
           )
         })}

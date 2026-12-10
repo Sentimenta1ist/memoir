@@ -24,6 +24,7 @@ from app.schemas.planner import (
     TaskUpdate,
     ThoughtCreate,
     ThoughtResponse,
+    ThoughtUpdate,
 )
 from app.services import image_service
 from app.services import planner_service as svc
@@ -54,6 +55,7 @@ async def get_day(
         thoughts=[ThoughtResponse.model_validate(t) for t in await svc.list_thoughts(db, uid, date)],
         tomorrow_count=await svc.count_tasks(db, uid, svc.tomorrow_of(date)),
         emotion_bases=await svc.emotion_bases_for_day(db, uid, date),
+        open_thoughts=await svc.count_open_thoughts(db, uid),
     )
 
 
@@ -162,11 +164,15 @@ async def check_habit(
 
 @router.get("/thoughts", response_model=list[ThoughtResponse])
 async def list_thoughts(
-    date: dt.date = Query(...),
+    date: dt.date | None = Query(None),
+    done: bool | None = Query(None),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    return await svc.list_thoughts(db, current_user.id, date)
+    """With `date`: that day's thoughts (for the log). Without: the whole inbox, newest first."""
+    if date is not None:
+        return await svc.list_thoughts(db, current_user.id, date)
+    return await svc.list_all_thoughts(db, current_user.id, done)
 
 
 @router.get("/thoughts/dates", response_model=list[dt.date])
@@ -177,6 +183,21 @@ async def thought_dates(current_user: User = Depends(get_current_user), db: Asyn
 @router.post("/thoughts", response_model=ThoughtResponse, status_code=status.HTTP_201_CREATED)
 async def create_thought(body: ThoughtCreate, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     thought = await svc.create_thought(db, current_user.id, body.date, body.text)
+    await db.commit()
+    return thought
+
+
+@router.patch("/thoughts/{thought_id}", response_model=ThoughtResponse)
+async def update_thought(
+    thought_id: str,
+    body: ThoughtUpdate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    thought = await svc.get_thought(db, current_user.id, thought_id)
+    if thought is None:
+        raise _not_found("Thought")
+    thought = await svc.update_thought(db, thought, body.text, body.done)
     await db.commit()
     return thought
 

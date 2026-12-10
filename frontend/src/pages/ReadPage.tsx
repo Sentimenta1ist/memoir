@@ -268,7 +268,7 @@ export default function ReadPage() {
 
         {thoughts && thoughts.length > 0 && (
           <div className="read-section">
-            <div className="read-section-label">Мысли</div>
+            <div className="read-section-label">Quick thoughts</div>
             <ul className="day-thoughts">
               {thoughts.map((t) => (
                 <li key={t.id}>

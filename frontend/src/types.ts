@@ -44,6 +44,7 @@ export interface Thought {
   id: string
   date: string
   text: string
+  done: boolean
   created_at: string
 }
 
@@ -54,6 +55,7 @@ export interface DayResponse {
   thoughts: Thought[]
   tomorrow_count: number
   emotion_bases: string[]
+  open_thoughts: number
 }
 
 export type BaseEmotion = 'joy' | 'surprise' | 'anger' | 'disgust' | 'sadness' | 'fear'

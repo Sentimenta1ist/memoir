@@ -5,7 +5,8 @@ import client, { imgUrl } from '../api/client'
 import { useAuthStore } from '../store/authStore'
 import EntryCalendar from '../components/EntryCalendar'
 import { buildEntryDateMap } from '../utils/entryDateMap'
-import type { EntryListResponse, EntryResponse } from '../types'
+import { localDay } from '../utils/day'
+import type { EntryListResponse, EntryResponse, Thought } from '../types'
 
 function formatDate(dateStr: string) {
   return new Date(dateStr + 'T00:00:00').toLocaleDateString('en-US', {
@@ -16,7 +17,33 @@ function formatDate(dateStr: string) {
   })
 }
 
-function EntryCard({ entry }: { entry: EntryResponse }) {
+function DayThoughts({ thoughts }: { thoughts: Thought[] }) {
+  if (thoughts.length === 0) return null
+  return (
+    <ul className="ec-thoughts">
+      {thoughts.slice(0, 3).map((t) => (
+        <li key={t.id}>{t.text}</li>
+      ))}
+      {thoughts.length > 3 && <li className="ec-more">+{thoughts.length - 3} more</li>}
+    </ul>
+  )
+}
+
+function ThoughtDayCard({ date, thoughts }: { date: string; thoughts: Thought[] }) {
+  const navigate = useNavigate()
+  const go = () => navigate(`/write?date=${date}`)
+  return (
+    <div className="entry-card thoughts-only" onClick={go} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && go()}>
+      <div className="entry-card__main">
+        <div className="ec-date">{formatDate(date)}</div>
+        <DayThoughts thoughts={thoughts} />
+        <div className="ec-cta">Write the day →</div>
+      </div>
+    </div>
+  )
+}
+
+function EntryCard({ entry, thoughts }: { entry: EntryResponse; thoughts: Thought[] }) {
   const navigate = useNavigate()
   const imgs = entry.images
   return (
@@ -31,6 +58,7 @@ function EntryCard({ entry }: { entry: EntryResponse }) {
         <div className="ec-date">{formatDate(entry.date)}</div>
         {entry.day_text && <div className="ec-day">{entry.day_text}</div>}
         {entry.thought_text && <div className="ec-thought">{entry.thought_text}</div>}
+        <DayThoughts thoughts={thoughts} />
         {imgs.length > 0 && (
           <div className="ec-images">
             {imgs[0] && <img className="ec-th" src={imgUrl(imgs[0].url)} alt="" />}
@@ -60,10 +88,31 @@ export default function HomePage() {
     staleTime: 1000 * 60,
   })
 
-  const today = new Date().toISOString().slice(0, 10)
+  const { data: thoughts } = useQuery<Thought[]>({
+    queryKey: ['thoughts', 'all'],
+    queryFn: () => client.get<Thought[]>('/thoughts').then((r) => r.data),
+    staleTime: 1000 * 30,
+  })
+
+  const today = localDay()
   const todayEntry = data?.items.find((e) => e.date === today)
   const streak = data?.streak ?? 0
   const entryMap = useMemo(() => buildEntryDateMap(data?.items ?? []), [data])
+
+  // Thoughts live in their own inbox but also belong to the day they were written
+  const thoughtsByDate = useMemo(() => {
+    const m = new Map<string, Thought[]>()
+    for (const t of [...(Array.isArray(thoughts) ? thoughts : [])].reverse()) m.set(t.date, [...(m.get(t.date) ?? []), t])
+    return m
+  }, [thoughts])
+
+  type Row = { date: string; entry?: EntryResponse }
+  const rows = useMemo<Row[]>(() => {
+    const byDate = new Map<string, Row>()
+    for (const e of data?.items ?? []) byDate.set(e.date, { date: e.date, entry: e })
+    for (const d of thoughtsByDate.keys()) if (!byDate.has(d)) byDate.set(d, { date: d })
+    return [...byDate.values()].sort((a, b) => b.date.localeCompare(a.date))
+  }, [data, thoughtsByDate])
 
   const handleLogout = () => {
     clear()
@@ -76,13 +125,13 @@ export default function HomePage() {
         <button className="icon-btn" onClick={() => navigate('/')} aria-label="Back to today">
           ←
         </button>
-        <span className="logo">MEMOIR</span>
+        <span className="log-title">Day log</span>
         <button className="icon-btn" onClick={() => setInfoOpen(true)} aria-label="Info">
           •••
         </button>
       </div>
 
-      <EntryCalendar entryMap={entryMap} streak={streak} />
+      <EntryCalendar entryMap={entryMap} streak={streak} thoughtDates={thoughtsByDate} />
 
       <div className="today-pill-row">
         {todayEntry ? (
@@ -107,18 +156,22 @@ export default function HomePage() {
 
       {isLoading && <div className="loading-center">Loading…</div>}
 
-      {!isLoading && data?.items.length === 0 && (
+      {!isLoading && rows.length === 0 && (
         <div className="empty-state">
           <span>✦</span>
           First page not written yet
         </div>
       )}
 
-      {!isLoading && data && data.items.length > 0 && (
+      {!isLoading && rows.length > 0 && (
         <div className="ec-list">
-          {data.items.map((entry) => (
-            <EntryCard key={entry.id} entry={entry} />
-          ))}
+          {rows.map((r) =>
+            r.entry ? (
+              <EntryCard key={r.date} entry={r.entry} thoughts={thoughtsByDate.get(r.date) ?? []} />
+            ) : (
+              <ThoughtDayCard key={r.date} date={r.date} thoughts={thoughtsByDate.get(r.date) ?? []} />
+            )
+          )}
         </div>
       )}
 

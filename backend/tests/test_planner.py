@@ -88,3 +88,27 @@ async def test_emotions_crud(client, auth_headers):
 
     assert len((await client.get("/emotions", headers=h)).json()) == 1
     assert (await client.delete(f"/emotions/{e['id']}", headers=h)).status_code == 204
+
+
+async def test_thoughts_inbox(client, auth_headers):
+    h = auth_headers
+    a = (await client.post("/thoughts", headers=h, json={"date": "2026-12-09", "text": "старая"})).json()
+    b = (await client.post("/thoughts", headers=h, json={"date": "2026-12-10", "text": "новая"})).json()
+    assert a["done"] is False
+
+    inbox = (await client.get("/thoughts", headers=h)).json()
+    assert [t["text"] for t in inbox] == ["новая", "старая"]
+
+    r = await client.patch(f"/thoughts/{a['id']}", headers=h, json={"done": True})
+    assert r.status_code == 200 and r.json()["done"] is True
+    assert [t["id"] for t in (await client.get("/thoughts?done=false", headers=h)).json()] == [b["id"]]
+    assert [t["id"] for t in (await client.get("/thoughts?done=true", headers=h)).json()] == [a["id"]]
+
+    r = await client.patch(f"/thoughts/{b['id']}", headers=h, json={"text": "  правка "})
+    assert r.json()["text"] == "правка"
+
+    day = (await client.get("/day?date=2026-12-10", headers=h)).json()
+    assert day["open_thoughts"] == 1
+
+    # by-date listing for the log still works
+    assert [t["text"] for t in (await client.get("/thoughts?date=2026-12-09", headers=h)).json()] == ["старая"]

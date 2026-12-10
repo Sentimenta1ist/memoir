@@ -10,6 +10,7 @@ import WritePage from './pages/WritePage'
 import ReadPage from './pages/ReadPage'
 import TodayPage from './pages/TodayPage'
 import EmotionsPage from './pages/EmotionsPage'
+import ThoughtsPage from './pages/ThoughtsPage'
 import EmotionFormPage from './pages/EmotionFormPage'
 
 const router = createBrowserRouter([
@@ -27,6 +28,14 @@ const router = createBrowserRouter([
     element: (
       <ProtectedRoute>
         <HomePage />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: '/thoughts',
+    element: (
+      <ProtectedRoute>
+        <ThoughtsPage />
       </ProtectedRoute>
     ),
   },

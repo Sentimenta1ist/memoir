@@ -132,6 +132,31 @@ async def list_thoughts(db: AsyncSession, user_id: str, day: date) -> list[Thoug
     return list(result.scalars().all())
 
 
+async def list_all_thoughts(db: AsyncSession, user_id: str, done: bool | None = None) -> list[Thought]:
+    query = select(Thought).where(Thought.user_id == user_id)
+    if done is not None:
+        query = query.where(Thought.done == done)
+    result = await db.execute(query.order_by(Thought.date.desc(), Thought.created_at.desc()))
+    return list(result.scalars().all())
+
+
+async def count_open_thoughts(db: AsyncSession, user_id: str) -> int:
+    result = await db.execute(
+        select(func.count()).select_from(Thought).where(Thought.user_id == user_id, Thought.done.is_(False))
+    )
+    return int(result.scalar_one())
+
+
+async def update_thought(db: AsyncSession, thought: Thought, text: str | None, done: bool | None) -> Thought:
+    if text is not None and text.strip():
+        thought.text = text.strip()
+    if done is not None:
+        thought.done = done
+    thought.updated_at = datetime.utcnow()
+    await db.flush()
+    return thought
+
+
 async def get_thought(db: AsyncSession, user_id: str, thought_id: str) -> Thought | None:
     result = await db.execute(select(Thought).where(Thought.id == thought_id, Thought.user_id == user_id))
     return result.scalar_one_or_none()

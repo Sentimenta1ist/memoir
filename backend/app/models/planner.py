@@ -57,7 +57,7 @@ class HabitCheck(Base):
 
 
 class Thought(Base):
-    """A free-form note; shown inside that day's log."""
+    """A free-form note: lives in the Thoughts inbox and in that day's log. `done` = processed."""
 
     __tablename__ = "thoughts"
 
@@ -65,7 +65,9 @@ class Thought(Base):
     user_id: Mapped[str] = mapped_column(String, ForeignKey("users.id"), nullable=False, index=True)
     date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     text: Mapped[str] = mapped_column(Text, nullable=False)
+    done: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.utcnow())
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
 class EmotionEntry(Base):

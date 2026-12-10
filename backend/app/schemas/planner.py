@@ -75,10 +75,16 @@ class ThoughtCreate(BaseModel):
     text: Text
 
 
+class ThoughtUpdate(BaseModel):
+    text: Text | None = None
+    done: bool | None = None
+
+
 class ThoughtResponse(BaseModel):
     id: str
     date: dt.date
     text: str
+    done: bool = False
     created_at: datetime
 
     model_config = {"from_attributes": True}
@@ -93,6 +99,7 @@ class DayResponse(BaseModel):
     thoughts: list[ThoughtResponse]
     tomorrow_count: int
     emotion_bases: list[str]
+    open_thoughts: int = 0
 
 
 # ── Emotions ───────────────────────────────────────────────────────────

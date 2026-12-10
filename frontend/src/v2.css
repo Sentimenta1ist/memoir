@@ -64,7 +64,7 @@ body:has(.v2) { background: #0e0e10; }
 
 .t-tasks-wrap { position: relative; border-top: 1px solid var(--v-line); }
 .t-tasks {
-  max-height: 46vh; min-height: 46px; overflow-y: auto; overscroll-behavior: contain;
+  max-height: 34vh; min-height: 46px; overflow-y: auto; overscroll-behavior: contain;
   padding-right: 4px; -webkit-overflow-scrolling: touch;
 }
 .t-tasks::-webkit-scrollbar { width: 3px; }

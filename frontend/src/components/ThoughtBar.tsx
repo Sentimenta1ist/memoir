@@ -17,7 +17,7 @@ function MicIcon() {
 const DRAFT_KEY = 'memoir:thought-draft'
 
 /** Fixed bottom input: a thought goes to the Thoughts inbox and today's log. Voice via Web Speech. */
-export default function ThoughtBar({ toast = 'Saved to Thoughts' }: { toast?: string }) {
+export default function ThoughtBar({ toast = 'Saved to Thoughts', docked = false }: { toast?: string; docked?: boolean }) {
   const qc = useQueryClient()
   const { showToast } = useToastStore()
   // Draft survives a reload or a failed send (no network in the metro)
@@ -54,7 +54,7 @@ export default function ThoughtBar({ toast = 'Saved to Thoughts' }: { toast?: st
   const value = dictation.interim ? `${text}${text ? ' ' : ''}${dictation.interim}` : text
 
   return (
-    <div className="t-thought-bar">
+    <div className={`t-thought-bar${docked ? ' docked' : ''}`}>
       <form
         className="t-thought"
         onSubmit={(e) => {

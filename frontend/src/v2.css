@@ -35,7 +35,7 @@ body:has(.v2) { background: #0e0e10; }
 .v2-btn:disabled { opacity: 0.45; }
 
 /* --- Today --- */
-.t-page { display: flex; flex-direction: column; gap: 24px; }
+.t-page { display: flex; flex-direction: column; gap: 18px; padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)) !important; }
 .t-head { display: flex; align-items: center; justify-content: space-between; padding-top: 4px; }
 .t-head-mid { display: flex; flex-direction: column; align-items: center; gap: 1px; flex: 1; min-height: 44px; justify-content: center; }
 .t-day-nav { width: 40px; height: 40px; flex: none; border-radius: 20px; font-size: 22px !important; color: var(--v-t2) !important; line-height: 1; }
@@ -50,27 +50,28 @@ body:has(.v2) { background: #0e0e10; }
 .t-count.all { color: #9fd3a8; }
 .t-link { font-size: 13px; color: var(--v-t2) !important; min-height: 32px; padding: 0 2px; }
 
-/* daily habits: tappable cards with a check circle */
-.h-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+/* daily habits: compact 4-column tiles */
+.h-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .h-card {
-  display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 12px;
-  border-radius: 14px; background: var(--v-s1) !important; border: 1px solid var(--v-line) !important;
-  text-align: left; font-size: 15px !important; color: #c9c9ce !important;
+  min-width: 0; height: 54px; padding: 6px 4px; border-radius: 12px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  background: #131315 !important; border: 1px solid var(--v-line) !important;
+  font-size: 11px !important; font-weight: 500 !important; color: #b5b5ba !important;
   transition: background 0.18s, border-color 0.18s, transform 0.1s;
   -webkit-tap-highlight-color: transparent;
 }
-.h-card:active { transform: scale(0.97); }
+.h-card:active { transform: scale(0.95); }
 .h-mark {
-  flex: none; width: 24px; height: 24px; border-radius: 12px; border: 1.5px solid #4a4a50;
-  display: inline-flex; align-items: center; justify-content: center; color: transparent;
+  width: 20px; height: 20px; border-radius: 10px; border: 1.5px solid #4a4a50; box-sizing: border-box;
+  display: flex; align-items: center; justify-content: center; color: transparent;
   transition: background 0.18s, border-color 0.18s, color 0.18s;
 }
-.h-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.h-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .h-card.on { background: #1d2a20 !important; border-color: #2f4a35 !important; color: var(--v-tx) !important; }
 .h-card.on .h-mark { background: #9fd3a8; border-color: #9fd3a8; color: #0e0e10; animation: h-pop 0.22s ease-out; }
-.h-card.editing .h-mark { border-color: #d9806f; color: #d9806f; font-size: 16px; line-height: 1; }
-.h-card.confirm { gap: 6px; padding-right: 6px; border-color: #5a3a34 !important; }
-.h-yes, .h-no { height: 32px; padding: 0 10px; border-radius: 10px; font-size: 13px !important; }
+.h-card.editing .h-mark { border-color: #d9806f; color: #d9806f; font-size: 14px; line-height: 1; }
+.h-card.confirm { gap: 4px; border-color: #5a3a34 !important; padding: 4px; }
+.h-yes, .h-no { width: 100%; height: 21px; border-radius: 7px; font-size: 11px !important; }
 .h-yes { background: #d9806f !important; color: #0e0e10 !important; font-weight: 600 !important; }
 .h-no { color: var(--v-t2) !important; }
 @keyframes h-pop { 0% { transform: scale(0.6); } 70% { transform: scale(1.12); } 100% { transform: scale(1); } }
@@ -81,7 +82,7 @@ body:has(.v2) { background: #0e0e10; }
 
 .t-tasks-wrap { position: relative; }
 .t-tasks {
-  max-height: 34vh; min-height: 46px; overflow-y: auto; overscroll-behavior: contain;
+  max-height: 300px; min-height: 46px; overflow-y: auto; overscroll-behavior: contain;
   padding-right: 4px; -webkit-overflow-scrolling: touch;
 }
 .t-tasks::-webkit-scrollbar { width: 3px; }
@@ -231,3 +232,33 @@ body:has(.v2) { background: #0e0e10; }
 }
 .f-date-edit { font-size: 13px; }
 .f-date input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+
+/* collapsed done tasks */
+.t-done { display: flex; flex-direction: column; }
+.t-done-toggle { align-self: flex-start; height: 40px; font-size: 13px !important; color: var(--v-t3) !important; display: inline-flex; gap: 8px; align-items: center; }
+.t-done-toggle span { font-size: 10px; }
+
+/* bottom dock: thought field + tab bar */
+.t-dock {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+  max-width: 440px; margin: 0 auto; background: var(--v-bg);
+}
+.t-thought-bar.docked { position: static; padding: 8px 20px; max-width: none; }
+.tab-bar {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 4px 8px calc(4px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid #1c1c1f; background: #121214;
+}
+.tab {
+  position: relative; height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  font-size: 11px !important; color: var(--v-t2) !important;
+}
+.tab.on { color: var(--v-tx) !important; }
+.tab-badge {
+  position: absolute; top: 3px; left: calc(50% + 4px); min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box;
+  border-radius: 8px; background: #c7b6f0; color: #0e0e10; font-size: 10px; font-weight: 600;
+  display: flex; align-items: center; justify-content: center;
+}
+.tab-dots { height: 22px; display: inline-flex; gap: 3px; align-items: center; }
+.tab-dot { width: 7px; height: 7px; border-radius: 4px; }
+.tab-dot.empty { border: 1.5px solid #4a4a50; width: 10px; height: 10px; border-radius: 5px; box-sizing: border-box; }

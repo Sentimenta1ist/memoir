@@ -11,6 +11,24 @@ import type { DayResponse, EntryListResponse, Habit, Task } from '../types'
 const dayKey = (day: string) => ['day', day]
 const fetchDay = (day: string) => client.get<DayResponse>(`/day?date=${day}`).then((r) => r.data)
 
+const CalendarIcon = () => (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+    <rect x="4" y="5" width="16" height="15" rx="3" />
+    <path d="M4 10h16M9 3v4M15 3v4" />
+  </svg>
+)
+const ThoughtIcon = () => (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+    <path d="M5 5h14v10H9l-4 4z" />
+  </svg>
+)
+const LogIcon = () => (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+    <path d="M6 3h9l4 4v14H6z" />
+    <path d="M9 11h7M9 15h7" />
+  </svg>
+)
+
 function useFail() {
   const { showToast } = useToastStore()
   return () => showToast('Something went wrong — check the connection')
@@ -74,9 +92,8 @@ function HabitsRow({ day, habits }: { day: string; habits: Habit[] }) {
             if (editing && confirmId === h.id) {
               return (
                 <div key={h.id} className="h-card confirm">
-                  <span className="h-name">Remove?</span>
-                  <button className="h-yes" onClick={() => remove.mutate(h)}>Yes</button>
-                  <button className="h-no" onClick={() => setConfirmId(null)}>No</button>
+                  <button className="h-yes" onClick={() => remove.mutate(h)} aria-label={`Remove ${h.name}`}>Remove</button>
+                  <button className="h-no" onClick={() => setConfirmId(null)}>Keep</button>
                 </div>
               )
             }
@@ -90,8 +107,8 @@ function HabitsRow({ day, habits }: { day: string; habits: Habit[] }) {
               >
                 <span className="h-mark" aria-hidden="true">
                   {editing ? '−' : (
-                    <svg viewBox="0 0 16 16" width="14" height="14">
-                      <path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                    <svg viewBox="0 0 16 16" width="12" height="12">
+                      <path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
                     </svg>
                   )}
                 </span>
@@ -219,8 +236,11 @@ function Planner({ day, data, today }: { day: string; data: DayResponse | undefi
     onSettled: refresh,
   })
 
+  const [showDone, setShowDone] = useState(false)
   const tasks = data?.tasks ?? []
-  const left = tasks.filter((t) => !t.done).length
+  const open = tasks.filter((t) => !t.done)
+  const done = tasks.filter((t) => t.done)
+  const left = open.length
   const submit = () => text.trim() && !add.isPending && add.mutate(text.trim())
 
   return (
@@ -258,12 +278,20 @@ function Planner({ day, data, today }: { day: string; data: DayResponse | undefi
       <div className="t-tasks-wrap">
         <div className="t-tasks">
           {data && tasks.length === 0 && <p className="t-empty">Nothing planned</p>}
-          {tasks.map((t) => (
+          {open.map((t) => (
             <TaskRow key={t.id} task={t} day={day} onMove={(x) => move.mutate(x)} />
           ))}
         </div>
-        {tasks.length > 5 && <div className="t-fade" aria-hidden="true" />}
+        {open.length > 6 && <div className="t-fade" aria-hidden="true" />}
       </div>
+      {done.length > 0 && (
+        <div className="t-done">
+          <button className="t-done-toggle" onClick={() => setShowDone((v) => !v)} aria-expanded={showDone}>
+            Done · {done.length} <span aria-hidden="true">{showDone ? '▲' : '▼'}</span>
+          </button>
+          {showDone && done.map((t) => <TaskRow key={t.id} task={t} day={day} onMove={(x) => move.mutate(x)} />)}
+        </div>
+      )}
     </section>
   )
 }
@@ -283,7 +311,7 @@ export default function TodayPage() {
   })
 
   const bases = data?.emotion_bases ?? []
-  const open = data?.open_thoughts ?? 0
+  const open_ = data?.open_thoughts ?? 0
 
   return (
     <div className="v2 t-page">
@@ -306,27 +334,33 @@ export default function TodayPage() {
 
       <Planner day={day} data={data} today={today} />
 
-      <nav className="t-links">
-        <button className="t-tile" onClick={() => navigate('/thoughts')}>
-          <span>Thoughts</span>
-          <span className="t-tile-meta">{open > 0 ? open : ''}</span>
-        </button>
-        <button className="t-tile" onClick={() => navigate('/log')}>
-          <span>Day log</span>
-          <span className="t-tile-meta">{entries ? `${entries.streak}d` : ''}</span>
-        </button>
-        <button className="t-tile wide" onClick={() => navigate(day === today ? '/emotions' : `/emotions?d=${day}`)}>
-          <span>Эмоции</span>
-          <span className="t-dots" aria-label={`Entries this day: ${bases.length}`}>
-            {bases.length === 0 && <span className="t-tile-meta">+</span>}
-            {bases.slice(0, 6).map((b, i) => (
-              <span key={i} className="t-dot" style={{ background: familyOf(b)?.color ?? '#6e6e74' }} />
-            ))}
-          </span>
-        </button>
-      </nav>
-
-      <ThoughtBar />
+      <div className="t-dock">
+        <ThoughtBar docked />
+        <nav className="tab-bar" aria-label="Sections">
+          <button className="tab on" aria-current="page" onClick={() => setDay(today)}>
+            <CalendarIcon />
+            <span>Today</span>
+          </button>
+          <button className="tab" onClick={() => navigate('/thoughts')}>
+            <ThoughtIcon />
+            {open_ > 0 && <span className="tab-badge">{open_}</span>}
+            <span>Thoughts</span>
+          </button>
+          <button className="tab" onClick={() => navigate('/log')}>
+            <LogIcon />
+            <span>Log{entries ? ` · ${entries.streak}d` : ''}</span>
+          </button>
+          <button className="tab" onClick={() => navigate(day === today ? '/emotions' : `/emotions?d=${day}`)}>
+            <span className="tab-dots" aria-label={`Emotion entries this day: ${bases.length}`}>
+              {bases.length === 0 && <span className="tab-dot empty" />}
+              {bases.slice(0, 4).map((b, i) => (
+                <span key={i} className="tab-dot" style={{ background: familyOf(b)?.color ?? '#6e6e74' }} />
+              ))}
+            </span>
+            <span>Эмоции</span>
+          </button>
+        </nav>
+      </div>
     </div>
   )
 }

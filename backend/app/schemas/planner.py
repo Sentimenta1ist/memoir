@@ -6,8 +6,8 @@ from pydantic import BaseModel, BeforeValidator, Field
 
 MAX_TEXT = 5_000
 
-BASE_EMOTIONS = ("joy", "surprise", "anger", "disgust", "sadness", "fear")
-BaseEmotion = Literal["joy", "surprise", "anger", "disgust", "sadness", "fear"]
+BASE_EMOTIONS = ("joy", "surprise", "anger", "disgust", "sadness", "fear", "bad")
+BaseEmotion = Literal["joy", "surprise", "anger", "disgust", "sadness", "fear", "bad"]
 
 Text = Annotated[str, Field(min_length=1, max_length=MAX_TEXT)]
 OptionalText = Annotated[

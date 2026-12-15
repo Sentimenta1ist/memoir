@@ -1239,3 +1239,6 @@ body {
 .toast { bottom: auto !important; top: calc(env(safe-area-inset-top, 0px) + 14px); z-index: 100 !important; transform: translateX(-50%) translateY(-20px) !important; }
 .toast.show { transform: translateX(-50%) translateY(0) !important; }
 .today-pill.done { background: rgba(var(--acc-rgb), 0.08) !important; color: var(--acc) !important; border: 1px solid rgba(var(--acc-rgb), 0.2) !important; }
+
+/* day log: single field, give it room */
+.block-textarea.day-only { min-height: 45vh; }

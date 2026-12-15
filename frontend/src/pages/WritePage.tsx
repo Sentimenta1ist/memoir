@@ -4,6 +4,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import client, { imgUrl } from '../api/client'
 import { useToastStore } from '../store/toastStore'
 import { useAutoResizeTextarea } from '../hooks/useAutoResizeTextarea'
+import { localDay } from '../utils/day'
+import { clearDraft, loadDraft, saveDraft } from '../utils/draft'
 import type { EntryResponse, ImageResponse } from '../types'
 
 function formatDate(dateStr: string) {
@@ -28,20 +30,22 @@ export default function WritePage() {
   const initialDate =
     paramDate && /^\d{4}-\d{2}-\d{2}$/.test(paramDate)
       ? paramDate
-      : new Date().toISOString().slice(0, 10)
+      : localDay()
   const queryClient = useQueryClient()
   const { showToast } = useToastStore()
 
-  const [dayText, setDayText] = useState('')
-  const [thoughtText, setThoughtText] = useState('')
-  const [tomorrowText, setTomorrowText] = useState('')
+  const draftKey = id ? `entry:${id}` : `entry:new:${initialDate}`
+  const [dayText, setDayTextState] = useState(() => loadDraft<string>(draftKey) ?? '')
+  const [restored, setRestored] = useState(() => loadDraft<string>(draftKey) !== null)
+  const setDayText = (v: string) => {
+    setDayTextState(v)
+    saveDraft(draftKey, v)
+  }
   const [savedImages, setSavedImages] = useState<ImageResponse[]>([])
   const [pending, setPending] = useState<PendingFile[]>([])
   const [saving, setSaving] = useState(false)
 
   const dayRef = useRef<HTMLTextAreaElement>(null)
-  const thoughtRef = useRef<HTMLTextAreaElement>(null)
-  const tomorrowRef = useRef<HTMLTextAreaElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const blobUrlsRef = useRef<string[]>([])
   const autoResize = useAutoResizeTextarea()
@@ -61,16 +65,19 @@ export default function WritePage() {
 
   useEffect(() => {
     if (!entry) return
-    setDayText(entry.day_text ?? '')
-    setThoughtText(entry.thought_text ?? '')
-    setTomorrowText(entry.tomorrow_text ?? '')
+    // An unsaved draft wins over the server copy: it is newer by definition.
+    const draft = loadDraft<string>(draftKey)
+    setDayTextState(draft ?? entry.day_text ?? '')
+    setRestored(draft !== null && draft !== (entry.day_text ?? ''))
     setSavedImages(entry.images)
     requestAnimationFrame(() => {
-      for (const ref of [dayRef, thoughtRef, tomorrowRef]) {
-        if (ref.current) autoResize(ref.current)
-      }
+      if (dayRef.current) autoResize(dayRef.current)
     })
-  }, [entry])
+  }, [entry]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (dayRef.current) autoResize(dayRef.current)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const dateStr = entry?.date ?? initialDate
   const displayDate = formatDate(dateStr)
@@ -108,7 +115,7 @@ export default function WritePage() {
 
   const handleSave = async () => {
     if (!dayText.trim()) {
-      showToast('Please fill in the Day section')
+      showToast('Write something first')
       return
     }
     setSaving(true)
@@ -119,8 +126,6 @@ export default function WritePage() {
           const res = await client.post<EntryResponse>('/entries', {
             date: initialDate,
             day_text: dayText,
-            thought_text: thoughtText,
-            tomorrow_text: tomorrowText,
           })
           entryId = res.data.id
         } catch (err: unknown) {
@@ -134,11 +139,7 @@ export default function WritePage() {
           throw err
         }
       } else {
-        await client.put(`/entries/${id}`, {
-          day_text: dayText,
-          thought_text: thoughtText,
-          tomorrow_text: tomorrowText,
-        })
+        await client.put(`/entries/${id}`, { day_text: dayText })
       }
 
       for (const p of pending) {
@@ -147,6 +148,7 @@ export default function WritePage() {
         await client.post(`/entries/${entryId}/images`, form)
       }
 
+      clearDraft(draftKey)
       queryClient.invalidateQueries({ queryKey: ['entries'] })
       if (entryId) queryClient.invalidateQueries({ queryKey: ['entry', entryId] })
       showToast('Entry saved')
@@ -176,59 +178,16 @@ export default function WritePage() {
 
       <div className="write-blocks">
         <div className="write-block">
-          <div className="block-top">
-            <span className="block-badge">01</span>
-            <span className="block-title">DAY</span>
-          </div>
-          <p className="block-hint">What happened today — write as much as you need.</p>
-          <div className="block-divider" />
+          {restored && <p className="block-hint">Restored unsaved text.</p>}
           <textarea
             ref={dayRef}
-            className="block-textarea"
-            placeholder="Tell me how the day went…"
+            className="block-textarea day-only"
+            autoFocus={!id}
+            placeholder="How did the day go?"
+            aria-label="Day log"
             value={dayText}
             onChange={(e) => {
               setDayText(e.target.value)
-              autoResize(e.target)
-            }}
-          />
-        </div>
-
-        <div className="write-block">
-          <div className="block-top">
-            <span className="block-badge">02</span>
-            <span className="block-title">TASKS</span>
-            <span className="block-optional">optional</span>
-          </div>
-          <p className="block-hint">Open tasks and loose ends that aren't closed yet.</p>
-          <div className="block-divider" />
-          <textarea
-            ref={thoughtRef}
-            className="block-textarea"
-            placeholder="What's left unfinished…"
-            value={thoughtText}
-            onChange={(e) => {
-              setThoughtText(e.target.value)
-              autoResize(e.target)
-            }}
-          />
-        </div>
-
-        <div className="write-block">
-          <div className="block-top">
-            <span className="block-badge">03</span>
-            <span className="block-title">THOUGHTS</span>
-            <span className="block-optional">optional</span>
-          </div>
-          <p className="block-hint">Plans, ideas, observations, and odds and ends — free form.</p>
-          <div className="block-divider" />
-          <textarea
-            ref={tomorrowRef}
-            className="block-textarea"
-            placeholder="A thought, an idea, something small…"
-            value={tomorrowText}
-            onChange={(e) => {
-              setTomorrowText(e.target.value)
               autoResize(e.target)
             }}
           />

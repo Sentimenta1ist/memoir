@@ -112,3 +112,14 @@ async def test_thoughts_inbox(client, auth_headers):
 
     # by-date listing for the log still works
     assert [t["text"] for t in (await client.get("/thoughts?date=2026-12-09", headers=h)).json()] == ["старая"]
+
+
+@pytest.mark.asyncio
+async def test_emotion_bad_base_and_date_change(client, auth_headers):
+    h = auth_headers
+    r = await client.post("/emotions", headers=h, json={"date": D, "feelings": ["усталость"], "base": "bad"})
+    assert r.status_code == 201
+    eid = r.json()["id"]
+    r = await client.patch(f"/emotions/{eid}", headers=h, json={"date": TOMORROW})
+    assert r.status_code == 200 and r.json()["date"] == TOMORROW
+    assert (await client.post("/emotions", headers=h, json={"date": D, "base": "meh"})).status_code == 422

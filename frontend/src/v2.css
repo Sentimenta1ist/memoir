@@ -36,34 +36,44 @@ body:has(.v2) { background: #0e0e10; }
 
 /* --- Today --- */
 .t-page { display: flex; flex-direction: column; gap: 24px; }
-.t-head { display: flex; align-items: center; justify-content: space-between; padding-top: 8px; }
-.t-head-mid { display: flex; flex-direction: column; align-items: center; gap: 2px; flex: 1; min-height: 56px; justify-content: center; }
-.t-day-nav { width: 48px; height: 48px; flex: none; border-radius: 24px; font-size: 26px !important; color: var(--v-t2) !important; line-height: 1; }
+.t-head { display: flex; align-items: center; justify-content: space-between; padding-top: 4px; }
+.t-head-mid { display: flex; flex-direction: column; align-items: center; gap: 1px; flex: 1; min-height: 44px; justify-content: center; }
+.t-day-nav { width: 40px; height: 40px; flex: none; border-radius: 20px; font-size: 22px !important; color: var(--v-t2) !important; line-height: 1; }
 .t-day-nav:active { background: var(--v-s1) !important; }
-.t-weekday { font-size: 13px; color: var(--v-t2); }
-.t-weekday.rel { color: #c7b6f0; }
-.t-date { font-size: 26px; font-weight: 600; letter-spacing: -0.4px; }
+.t-rel { font-size: 11px; color: #c7b6f0; text-transform: uppercase; letter-spacing: 0.6px; }
+.t-date { font-size: 17px; font-weight: 600; letter-spacing: -0.2px; }
+.t-weekday { color: var(--v-t2); font-weight: 500; }
 .t-section { display: flex; flex-direction: column; gap: 10px; }
 .t-row-head { display: flex; justify-content: space-between; align-items: center; min-height: 32px; }
 .t-label { font-size: 13px; color: var(--v-t2); }
-.t-link { font-size: 13px; color: var(--v-t2) !important; min-height: 32px; }
-.t-habits { display: flex; flex-wrap: wrap; gap: 8px; }
-.t-habit {
-  height: 36px; padding: 0 14px; border-radius: 18px;
-  border: 1px solid var(--v-line2) !important; color: #b5b5ba !important; font-size: 14px !important;
-  display: inline-flex; align-items: center; gap: 6px;
+.t-count { font-variant-numeric: tabular-nums; }
+.t-count.all { color: #9fd3a8; }
+.t-link { font-size: 13px; color: var(--v-t2) !important; min-height: 32px; padding: 0 2px; }
+
+/* daily habits: tappable cards with a check circle */
+.h-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.h-card {
+  display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 12px;
+  border-radius: 14px; background: var(--v-s1) !important; border: 1px solid var(--v-line) !important;
+  text-align: left; font-size: 15px !important; color: #c9c9ce !important;
+  transition: background 0.18s, border-color 0.18s, transform 0.1s;
+  -webkit-tap-highlight-color: transparent;
 }
-.t-habit.on { background: var(--v-tx) !important; border-color: var(--v-tx) !important; color: var(--v-bg) !important; font-weight: 500 !important; }
-.t-habit.add { border-style: dashed !important; color: var(--v-t2) !important; }
-.t-habit-x { color: var(--v-t2); font-size: 16px; }
-.t-habit-form { display: inline-flex; gap: 6px; align-items: center; }
-.t-habit.add-ok { background: var(--v-tx) !important; color: var(--v-bg) !important; border-color: var(--v-tx) !important; font-weight: 500 !important; }
-.t-habit.add-ok:disabled { opacity: 0.35; }
-.t-habit-cancel { width: 32px; height: 36px; color: var(--v-t2) !important; font-size: 18px !important; }
-.t-habit-input {
-  height: 36px; width: 150px; font-size: 16px !important; padding: 0 14px; border-radius: 18px;
-  border: 1px solid var(--v-t2); background: none; outline: none;
+.h-card:active { transform: scale(0.97); }
+.h-mark {
+  flex: none; width: 24px; height: 24px; border-radius: 12px; border: 1.5px solid #4a4a50;
+  display: inline-flex; align-items: center; justify-content: center; color: transparent;
+  transition: background 0.18s, border-color 0.18s, color 0.18s;
 }
+.h-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.h-card.on { background: #1d2a20 !important; border-color: #2f4a35 !important; color: var(--v-tx) !important; }
+.h-card.on .h-mark { background: #9fd3a8; border-color: #9fd3a8; color: #0e0e10; animation: h-pop 0.22s ease-out; }
+.h-card.editing .h-mark { border-color: #d9806f; color: #d9806f; font-size: 16px; line-height: 1; }
+.h-card.confirm { gap: 6px; padding-right: 6px; border-color: #5a3a34 !important; }
+.h-yes, .h-no { height: 32px; padding: 0 10px; border-radius: 10px; font-size: 13px !important; }
+.h-yes { background: #d9806f !important; color: #0e0e10 !important; font-weight: 600 !important; }
+.h-no { color: var(--v-t2) !important; }
+@keyframes h-pop { 0% { transform: scale(0.6); } 70% { transform: scale(1.12); } 100% { transform: scale(1); } }
 
 .t-seg { display: inline-flex; background: var(--v-s1); border-radius: 10px; padding: 3px; }
 .t-seg button { height: 30px; padding: 0 12px; border-radius: 8px; font-size: 13px !important; color: var(--v-t2) !important; }
@@ -175,10 +185,11 @@ body:has(.v2) { background: #0e0e10; }
 .f-feel { display: flex; flex-direction: column; gap: 8px; padding-top: 6px; }
 .f-feel-head { display: flex; gap: 12px; font-size: 16px; line-height: 1.4; }
 .f-step { font-size: 13px; padding-left: 26px; }
-.f-wheel-row { display: flex; gap: 14px; align-items: flex-start; }
-.w-wheel { width: 168px; height: 168px; flex: none; }
+.f-wheel-row { display: flex; flex-direction: column; gap: 14px; align-items: center; }
+.w-wheel { width: 236px; height: 236px; flex: none; }
 .w-sector { cursor: pointer; outline: none; transition: opacity 0.15s; }
-.f-words { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
+.f-words { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+.f-words form { flex: 1 1 120px; }
 .f-word {
   height: 34px; border-radius: 17px; padding: 0 14px !important; text-align: left;
   border: 1px solid var(--v-line2) !important; font-size: 14px !important;
@@ -212,3 +223,11 @@ body:has(.v2) { background: #0e0e10; }
   background: var(--v-s1); border: 1px solid var(--v-line2); border-radius: 10px; padding: 8px 10px; outline: none;
 }
 .th-del { width: 32px; height: 28px; flex: none; color: var(--v-t3) !important; font-size: 18px !important; }
+
+/* emotion form: date row (native date picker under the label) */
+.f-date {
+  position: relative; display: flex; align-items: center; justify-content: space-between;
+  min-height: 48px; border-bottom: 1px solid var(--v-line); font-size: 15px;
+}
+.f-date-edit { font-size: 13px; }
+.f-date input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }

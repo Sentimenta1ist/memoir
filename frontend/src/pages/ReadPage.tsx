@@ -6,6 +6,7 @@ import { useToastStore } from '../store/toastStore'
 import { useAutoResizeTextarea } from '../hooks/useAutoResizeTextarea'
 import ImageFlow from '../components/ImageFlow'
 import DatePickerSheet from '../components/DatePickerSheet'
+import { clearDraft, loadDraft, saveDraft } from '../utils/draft'
 import type { EntryListResponse, EntryResponse, Thought } from '../types'
 
 const API_BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
@@ -97,10 +98,27 @@ export default function ReadPage() {
     }
   }, [editingBlock])
 
+  const draftKey = (block: Block) => `entry:${id}:${block}`
+
+  // Reopen a block that was being edited when the page was left (swipe-back, reload).
+  useEffect(() => {
+    if (!entry || editingBlock) return
+    for (const block of Object.keys(FIELD_MAP) as Block[]) {
+      const draft = loadDraft<string>(draftKey(block))
+      if (draft !== null && draft !== getOriginal(block)) {
+        setEditingBlock(block)
+        setDraftValue(draft)
+        showToast('Restored unsaved text')
+        return
+      }
+    }
+  }, [entry]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const mutation = useMutation({
     mutationFn: (payload: { block: Block; value: string }) =>
       client.put(`/entries/${id}`, { [FIELD_MAP[payload.block]]: payload.value }),
     onSuccess: (_, vars) => {
+      clearDraft(draftKey(vars.block))
       queryClient.invalidateQueries({ queryKey: ['entry', id] })
       queryClient.invalidateQueries({ queryKey: ['entries'] })
       setEditingBlock(null)
@@ -161,6 +179,7 @@ export default function ReadPage() {
   }
 
   const handleCancel = () => {
+    if (editingBlock) clearDraft(draftKey(editingBlock))
     setDraftValue('')
     setEditingBlock(null)
     setEditError(null)
@@ -202,6 +221,7 @@ export default function ReadPage() {
               value={draftValue}
               onChange={(e) => {
                 setDraftValue(e.target.value)
+                if (editingBlock) saveDraft(draftKey(editingBlock), e.target.value)
                 autoResize(e.target)
               }}
             />
@@ -282,7 +302,7 @@ export default function ReadPage() {
           </div>
         )}
 
-        {renderBlock(
+        {(entry.thought_text || editingBlock === 'mind') && renderBlock(
           'mind',
           <>
             <div className="read-section-label">Tasks</div>
@@ -296,7 +316,7 @@ export default function ReadPage() {
           </>
         )}
 
-        {renderBlock(
+        {(entry.tomorrow_text || editingBlock === 'tomorrow') && renderBlock(
           'tomorrow',
           <>
             <div className="read-section-label">Thoughts</div>

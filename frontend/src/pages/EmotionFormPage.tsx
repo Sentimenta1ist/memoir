@@ -1,14 +1,17 @@
-import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import client from '../api/client'
 import { useToastStore } from '../store/toastStore'
-import { localDay } from '../utils/day'
+import { capitalize, dayMonthRu, localDay, weekdayRu } from '../utils/day'
+import { clearDraft, loadDraft, saveDraft } from '../utils/draft'
 import { FAMILIES, familyOf } from '../utils/emotions'
 import type { BaseEmotion, EmotionEntry } from '../types'
 
 const R = 98
 const r = 24
+const N = FAMILIES.length
+const STEP = 360 / N
 
 function polar(radius: number, deg: number): [number, number] {
   const t = ((deg - 90) * Math.PI) / 180
@@ -16,8 +19,8 @@ function polar(radius: number, deg: number): [number, number] {
 }
 
 function sectorPath(i: number): string {
-  const a0 = i * 60
-  const a1 = a0 + 60
+  const a0 = i * STEP
+  const a1 = a0 + STEP
   const [x0, y0] = polar(R, a0)
   const [x1, y1] = polar(R, a1)
   const [x2, y2] = polar(r, a1)
@@ -29,7 +32,7 @@ function Wheel({ active, onPick }: { active: BaseEmotion | null; onPick: (b: Bas
   return (
     <svg className="w-wheel" viewBox="-100 -100 200 200" role="group" aria-label="Колесо эмоций">
       {FAMILIES.map((f, i) => {
-        const [tx, ty] = polar(62, i * 60 + 30)
+        const [tx, ty] = polar(63, i * STEP + STEP / 2)
         const on = active === f.id
         return (
           <g
@@ -44,7 +47,7 @@ function Wheel({ active, onPick }: { active: BaseEmotion | null; onPick: (b: Bas
             onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onPick(f.id)}
           >
             <path d={sectorPath(i)} fill={f.color} stroke="#0e0e10" strokeWidth={3} />
-            <text x={tx} y={ty} textAnchor="middle" dominantBaseline="middle" fontSize="10" fontWeight="600" fill="#0e0e10">
+            <text x={tx} y={ty} textAnchor="middle" dominantBaseline="middle" fontSize={N > 6 ? 9 : 10} fontWeight="600" fill="#0e0e10">
               {f.label}
             </text>
           </g>
@@ -60,7 +63,11 @@ export default function EmotionFormPage() {
   const navigate = useNavigate()
   const qc = useQueryClient()
   const { showToast } = useToastStore()
+  const [params] = useSearchParams()
+  const paramDay = params.get('d')
+  const startDay = paramDay && /^\d{4}-\d{2}-\d{2}$/.test(paramDay) ? paramDay : localDay()
 
+  const [date, setDate] = useState(startDay)
   const [happened, setHappened] = useState('')
   const [thought, setThought] = useState('')
   const [feelings, setFeelings] = useState<string[]>([])
@@ -76,26 +83,68 @@ export default function EmotionFormPage() {
   })
   const entry = existing?.find((e) => e.id === id)
 
+  type Draft = { date: string; happened: string; thought: string; feelings: string[]; base: BaseEmotion | null; important: string; intrusive: boolean }
+  const draftKey = `emotion:${id ?? 'new'}`
+  const ready = useRef(false)
+  const apply = (d: Draft) => {
+    setDate(d.date)
+    setHappened(d.happened)
+    setThought(d.thought)
+    setFeelings(d.feelings)
+    setBase(d.base)
+    setImportant(d.important)
+    setIntrusive(d.intrusive)
+  }
+
+  // New entry: restore an unsaved draft right away. Existing entry: once loaded, draft wins.
   useEffect(() => {
-    if (!entry) return
-    setHappened(entry.happened ?? '')
-    setThought(entry.thought ?? '')
-    setFeelings(entry.feelings)
-    setBase(entry.base)
-    setImportant(entry.important ?? '')
-    setIntrusive(entry.intrusive)
-  }, [entry])
+    if (id) return
+    const d = loadDraft<Draft>(draftKey)
+    if (d) {
+      apply({ ...d, date: paramDay ? startDay : d.date })
+      showToast('Восстановил несохранённое')
+    }
+    ready.current = true
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!entry || ready.current) return
+    const d = loadDraft<Draft>(draftKey)
+    apply(
+      d ?? {
+        date: entry.date,
+        happened: entry.happened ?? '',
+        thought: entry.thought ?? '',
+        feelings: entry.feelings,
+        base: entry.base,
+        important: entry.important ?? '',
+        intrusive: entry.intrusive,
+      }
+    )
+    if (d) showToast('Восстановил несохранённое')
+    ready.current = true
+  }, [entry]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!ready.current) return
+    const empty = !happened && !thought && !feelings.length && !base && !important && !intrusive
+    if (!id && empty) clearDraft(draftKey)
+    else saveDraft(draftKey, { date, happened, thought, feelings, base, important, intrusive })
+  }, [date, happened, thought, feelings, base, important, intrusive]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const back = () => navigate(`/emotions${date !== localDay() ? `?d=${date}` : ''}`)
 
   const done = () => {
+    clearDraft(draftKey)
     qc.invalidateQueries({ queryKey: ['emotions'] })
     qc.invalidateQueries({ queryKey: ['day'] })
-    navigate('/emotions')
+    back()
   }
 
   const save = useMutation({
     mutationFn: () => {
-      const body = { happened, thought, feelings, base, important, intrusive }
-      return id ? client.patch(`/emotions/${id}`, body) : client.post('/emotions', { ...body, date: localDay() })
+      const body = { date, happened, thought, feelings, base, important, intrusive }
+      return id ? client.patch(`/emotions/${id}`, body) : client.post('/emotions', body)
     },
     onSuccess: done,
     onError: () => showToast('Не сохранилось, попробуй ещё раз'),
@@ -115,13 +164,28 @@ export default function EmotionFormPage() {
   return (
     <div className="v2 f-page">
       <header className="e-top">
-        <button className="v2-back" onClick={() => navigate('/emotions')}>← Отмена</button>
+        <button className="v2-back" onClick={() => { clearDraft(draftKey); back() }}>← Отмена</button>
         {id && (
           <button className="v2-back" onClick={() => confirm('Удалить запись?') && remove.mutate()}>
             Удалить
           </button>
         )}
       </header>
+
+      <label className="f-date">
+        <span className="f-date-text">
+          {capitalize(weekdayRu(date))}, {dayMonthRu(date)}
+          {date === localDay() && <span className="v2-muted"> · сегодня</span>}
+        </span>
+        <span className="f-date-edit v2-muted">изменить</span>
+        <input
+          type="date"
+          value={date}
+          max={localDay()}
+          aria-label="Дата записи"
+          onChange={(e) => e.target.value && setDate(e.target.value)}
+        />
+      </label>
 
       <label className="f-line">
         <span className="e-sign">●</span>

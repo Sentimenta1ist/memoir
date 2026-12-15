@@ -1,5 +1,5 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
-import { vi, describe, it, expect } from 'vitest'
+import { vi, describe, it, expect, beforeEach } from 'vitest'
 import WritePage from './WritePage'
 
 vi.mock('react-router-dom', () => ({
@@ -28,42 +28,44 @@ vi.mock('../store/toastStore', () => ({
 }))
 
 describe('WritePage', () => {
-  it('renders English block labels, hints, and placeholders', () => {
+  beforeEach(() => localStorage.clear())
+
+  it('shows a single day field, no tasks or thoughts blocks', () => {
     render(<WritePage />)
-
-    expect(screen.getByText('DAY')).toBeTruthy()
-    expect(screen.getByText('TASKS')).toBeTruthy()
-    expect(screen.getByText('THOUGHTS')).toBeTruthy()
-
-    expect(screen.queryByText('ЛОГ ДНЯ')).toBeNull()
-    expect(screen.queryByText('ДЕЛА')).toBeNull()
-    expect(screen.queryByText('МЫСЛИ')).toBeNull()
-
-    expect(screen.getByText(/What happened today/)).toBeTruthy()
-
-    expect(screen.getByPlaceholderText('Tell me how the day went…')).toBeTruthy()
-    expect(screen.getByPlaceholderText("What's left unfinished…")).toBeTruthy()
-    expect(screen.getByPlaceholderText('A thought, an idea, something small…')).toBeTruthy()
+    expect(screen.getByPlaceholderText('How did the day go?')).toBeTruthy()
+    expect(screen.queryByText('TASKS')).toBeNull()
+    expect(screen.queryByText('THOUGHTS')).toBeNull()
   })
 
-  it('saves with only the Day section filled in', async () => {
+  it('saves only the day text', async () => {
     render(<WritePage />)
-    fireEvent.change(screen.getByPlaceholderText('Tell me how the day went…'), {
+    fireEvent.change(screen.getByPlaceholderText('How did the day go?'), {
       target: { value: 'Just the day' },
     })
     fireEvent.click(screen.getByText('Save'))
     await waitFor(() => expect(post).toHaveBeenCalled())
-    expect(post).toHaveBeenCalledWith(
-      '/entries',
-      expect.objectContaining({ day_text: 'Just the day', thought_text: '', tomorrow_text: '' })
-    )
+    const body = (post.mock.calls[0] as unknown[])[1] as Record<string, unknown>
+    expect(body.day_text).toBe('Just the day')
+    expect('thought_text' in body).toBe(false)
+    await waitFor(() => expect(Object.keys(localStorage).some((k) => k.startsWith('memoir:draft:'))).toBe(false))
   })
 
-  it('still requires the Day section', () => {
+  it('keeps typed text in localStorage and restores it', () => {
+    const { unmount } = render(<WritePage />)
+    fireEvent.change(screen.getByPlaceholderText('How did the day go?'), {
+      target: { value: 'half-written' },
+    })
+    unmount()
+    render(<WritePage />)
+    expect((screen.getByPlaceholderText('How did the day go?') as HTMLTextAreaElement).value).toBe('half-written')
+    expect(screen.getByText('Restored unsaved text.')).toBeTruthy()
+  })
+
+  it('still requires some text', () => {
     post.mockClear()
     render(<WritePage />)
     fireEvent.click(screen.getByText('Save'))
     expect(post).not.toHaveBeenCalled()
-    expect(showToast).toHaveBeenCalledWith('Please fill in the Day section')
+    expect(showToast).toHaveBeenCalledWith('Write something first')
   })
 })

@@ -1,5 +1,5 @@
 import { useMemo, useRef } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import client, { imgUrl } from '../api/client'
 import { useToastStore } from '../store/toastStore'
@@ -43,6 +43,10 @@ export default function EmotionsPage() {
   const qc = useQueryClient()
   const { showToast } = useToastStore()
   const fileRef = useRef<HTMLInputElement>(null)
+  const [params] = useSearchParams()
+  const paramDay = params.get('d')
+  const day = paramDay && /^\d{4}-\d{2}-\d{2}$/.test(paramDay) ? paramDay : localDay()
+  const isToday = day === localDay()
 
   const { data: entries, isLoading } = useQuery<EmotionEntry[]>({
     queryKey: ['emotions'],
@@ -57,7 +61,7 @@ export default function EmotionsPage() {
     mutationFn: async (files: File[]) => {
       for (const f of files) {
         const form = new FormData()
-        form.append('date', localDay())
+        form.append('date', day)
         form.append('file', f)
         await client.post('/emotion-pages', form)
       }
@@ -89,7 +93,9 @@ export default function EmotionsPage() {
   return (
     <div className="v2 e-page">
       <header className="e-top">
-        <button className="v2-back" onClick={() => navigate('/')}>← Сегодня</button>
+        <button className="v2-back" onClick={() => navigate(isToday ? '/' : `/?d=${day}`)}>
+          ← {isToday ? 'Сегодня' : `${capitalize(weekdayRu(day))}, ${dayMonthRu(day)}`}
+        </button>
       </header>
       <div className="e-title-row">
         <h1 className="v2-h1">Дневник эмоций</h1>
@@ -136,7 +142,9 @@ export default function EmotionsPage() {
         <button className="v2-btn ghost" onClick={() => fileRef.current?.click()} disabled={upload.isPending}>
           {upload.isPending ? 'Загружаю…' : 'Фото страницы'}
         </button>
-        <button className="v2-btn" onClick={() => navigate('/emotions/new')}>+ Запись</button>
+        <button className="v2-btn" onClick={() => navigate(isToday ? '/emotions/new' : `/emotions/new?d=${day}`)}>
+          + Запись{isToday ? '' : ` · ${dayMonthRu(day)}`}
+        </button>
         <input
           ref={fileRef}
           type="file"

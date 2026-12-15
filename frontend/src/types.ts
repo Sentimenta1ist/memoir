@@ -58,7 +58,7 @@ export interface DayResponse {
   open_thoughts: number
 }
 
-export type BaseEmotion = 'joy' | 'surprise' | 'anger' | 'disgust' | 'sadness' | 'fear'
+export type BaseEmotion = 'joy' | 'surprise' | 'anger' | 'disgust' | 'sadness' | 'fear' | 'bad'
 
 export interface EmotionEntry {
   id: string

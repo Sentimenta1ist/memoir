@@ -85,16 +85,13 @@ describe('ReadPage', () => {
     expect(link.getAttribute('href')).toBe('/entry/entry-1')
   })
 
-  it('shows editable placeholders when optional sections are empty', () => {
+  it('hides the old Tasks and Thoughts sections when they are empty', () => {
     mockEntry.thought_text = null
     mockEntry.tomorrow_text = null
     render(<ReadPage />)
-    expect(screen.getByText('Tasks')).toBeTruthy()
-    expect(screen.getByText('Thoughts')).toBeTruthy()
-    expect(screen.getByText(/No tasks/)).toBeTruthy()
-    expect(screen.getByText(/No thoughts/)).toBeTruthy()
-    expect(screen.getByLabelText('Edit mind')).toBeTruthy()
-    expect(screen.getByLabelText('Edit tomorrow')).toBeTruthy()
+    expect(screen.queryByText('Tasks')).toBeNull()
+    expect(screen.queryByText('Thoughts')).toBeNull()
+    expect(screen.queryByLabelText('Edit mind')).toBeNull()
   })
 
   it('opens the in-app date picker next to delete and moves the entry', () => {

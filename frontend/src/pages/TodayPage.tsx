@@ -20,7 +20,7 @@ function HabitsRow({ day, habits }: { day: string; habits: Habit[] }) {
   const qc = useQueryClient()
   const fail = useFail()
   const [editing, setEditing] = useState(false)
-  const [adding, setAdding] = useState(false)
+  const [confirmId, setConfirmId] = useState<string | null>(null)
   const [name, setName] = useState('')
   const refresh = () => qc.invalidateQueries({ queryKey: ['day'] })
 
@@ -34,67 +34,95 @@ function HabitsRow({ day, habits }: { day: string; habits: Habit[] }) {
     onError: fail,
     onSettled: refresh,
   })
-  const remove = useMutation({ mutationFn: (h: Habit) => client.delete(`/habits/${h.id}`), onError: fail, onSettled: refresh })
-  const add = useMutation({
-    mutationFn: (n: string) => client.post('/habits', { name: n }),
-    onSuccess: () => {
-      setName('')
-      setAdding(false)
+  const remove = useMutation({
+    mutationFn: (h: Habit) => client.delete(`/habits/${h.id}`),
+    onMutate: (h) => {
+      setConfirmId(null)
+      qc.setQueryData<DayResponse>(dayKey(day), (d) => d && { ...d, habits: d.habits.filter((x) => x.id !== h.id) })
     },
     onError: fail,
     onSettled: refresh,
   })
-  const submit = () => name.trim() && add.mutate(name.trim())
+  const add = useMutation({
+    mutationFn: (n: string) => client.post('/habits', { name: n }),
+    onSuccess: () => setName(''),
+    onError: fail,
+    onSettled: refresh,
+  })
+  const submit = () => name.trim() && !add.isPending && add.mutate(name.trim())
+  const doneCount = habits.filter((h) => h.done).length
+  const showForm = editing || habits.length === 0
+  const all = habits.length > 0 && doneCount === habits.length
 
   return (
     <section className="t-section">
       <div className="t-row-head">
-        <span className="t-label">Every day</span>
-        <button className="t-link" onClick={() => { setEditing((v) => !v); setAdding(false) }}>
-          {editing ? 'done' : 'edit'}
-        </button>
-      </div>
-      <div className="t-habits">
-        {habits.map((h) => (
-          <button
-            key={h.id}
-            className={`t-habit${h.done && !editing ? ' on' : ''}`}
-            onClick={() => (editing ? confirm(`Remove “${h.name}”?`) && remove.mutate(h) : toggle.mutate(h))}
-          >
-            {h.name}
-            {editing && <span className="t-habit-x" aria-hidden="true">×</span>}
-          </button>
-        ))}
-        {adding ? (
-          <form
-            className="t-habit-form"
-            onSubmit={(e) => {
-              e.preventDefault()
-              submit()
-            }}
-          >
-            <input
-              autoFocus
-              className="t-habit-input"
-              value={name}
-              placeholder="e.g. meditation"
-              aria-label="New daily habit"
-              enterKeyHint="done"
-              onChange={(e) => setName(e.target.value)}
-            />
-            <button type="submit" className="t-habit add-ok" disabled={!name.trim() || add.isPending}>
-              Add
-            </button>
-            <button type="button" className="t-habit-cancel" onClick={() => { setAdding(false); setName('') }} aria-label="Cancel">
-              ×
-            </button>
-          </form>
-        ) : (
-          <button className="t-habit add" onClick={() => { setAdding(true); setEditing(false) }}>
-            + {habits.length === 0 ? 'meditation, workout…' : 'habit'}
+        <span className="t-label">
+          Every day
+          {habits.length > 0 && <span className={`t-count${all ? ' all' : ''}`}> · {doneCount}/{habits.length}</span>}
+        </span>
+        {habits.length > 0 && (
+          <button className="t-link" onClick={() => { setEditing((v) => !v); setConfirmId(null); setName('') }}>
+            {editing ? 'Done' : 'Edit'}
           </button>
         )}
       </div>
+
+      {habits.length > 0 && (
+        <div className="h-grid">
+          {habits.map((h) => {
+            if (editing && confirmId === h.id) {
+              return (
+                <div key={h.id} className="h-card confirm">
+                  <span className="h-name">Remove?</span>
+                  <button className="h-yes" onClick={() => remove.mutate(h)}>Yes</button>
+                  <button className="h-no" onClick={() => setConfirmId(null)}>No</button>
+                </div>
+              )
+            }
+            return (
+              <button
+                key={h.id}
+                className={`h-card${h.done && !editing ? ' on' : ''}${editing ? ' editing' : ''}`}
+                onClick={() => (editing ? setConfirmId(h.id) : toggle.mutate(h))}
+                aria-pressed={editing ? undefined : h.done}
+                aria-label={editing ? `Remove ${h.name}` : h.name}
+              >
+                <span className="h-mark" aria-hidden="true">
+                  {editing ? '−' : (
+                    <svg viewBox="0 0 16 16" width="14" height="14">
+                      <path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  )}
+                </span>
+                <span className="h-name">{h.name}</span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+
+      {showForm && (
+        <form
+          className="t-add"
+          onSubmit={(e) => {
+            e.preventDefault()
+            submit()
+          }}
+        >
+          <input
+            className="t-add-input"
+            value={name}
+            placeholder={habits.length === 0 ? 'Daily habit: meditation, workout…' : 'New habit…'}
+            aria-label="New daily habit"
+            enterKeyHint="done"
+            onChange={(e) => setName(e.target.value)}
+          />
+          <button type="submit" className="t-add-btn" disabled={!name.trim() || add.isPending} aria-label="Add habit">
+            +
+          </button>
+        </form>
+      )}
     </section>
   )
 }
@@ -264,10 +292,10 @@ export default function TodayPage() {
           ‹
         </button>
         <button className="t-head-mid" onClick={() => setDay(today)} aria-label="Back to today">
-          <span className={`t-weekday${rel && rel !== 'Today' ? ' rel' : ''}`}>
-            {rel && rel !== 'Today' ? `${rel} · ${weekdayEn(day)}` : weekdayEn(day)}
+          {rel && rel !== 'Today' && <span className="t-rel">{rel}</span>}
+          <span className="t-date">
+            <span className="t-weekday">{weekdayEn(day)}</span> {dayMonthEn(day)}
           </span>
-          <span className="t-date">{dayMonthEn(day)}</span>
         </button>
         <button className="t-day-nav" onClick={() => setDay(shiftDay(day, 1))} aria-label="Next day">
           ›
@@ -287,7 +315,7 @@ export default function TodayPage() {
           <span>Day log</span>
           <span className="t-tile-meta">{entries ? `${entries.streak}d` : ''}</span>
         </button>
-        <button className="t-tile wide" onClick={() => navigate('/emotions')}>
+        <button className="t-tile wide" onClick={() => navigate(day === today ? '/emotions' : `/emotions?d=${day}`)}>
           <span>Эмоции</span>
           <span className="t-dots" aria-label={`Entries this day: ${bases.length}`}>
             {bases.length === 0 && <span className="t-tile-meta">+</span>}
